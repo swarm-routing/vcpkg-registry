@@ -5,8 +5,8 @@
       "port-version": 0
     },
     "ara-core": {
-      "baseline": "0.3.0",
-      "port-version": 1
+      "baseline": "0.4.0",
+      "port-version": 0
     },
     "beeadhoc-core": {
       "baseline": "0.3.0",
