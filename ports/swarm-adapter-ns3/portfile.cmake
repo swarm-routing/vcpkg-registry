@@ -16,7 +16,7 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/swarm-adapter-ns3/releases/download/v${VERSION}/swarm-core-${VERSION}.tar.gz"
     FILENAME "swarm-adapter-ns3-${VERSION}.tar.gz"
-    SHA512 5c1a524ad836f92d72c575209b2249eac20027dd211686197191c54722120f3e996f1cc4e68415e1ea41781d3e13f65cfe83ce59a624d3e0041ba550c7c84d61
+    SHA512 6fba2418b11b9f69988d723865a03622541790044462d78a9c0c638a9fd7298b8048474607b956dd08ea0f9721d37cc9ab6eb119908fff8d097b7449cb53036b
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
