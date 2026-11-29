@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/HOPNET/releases/download/v${VERSION}/hopnet-${VERSION}.tar.gz"
     FILENAME "hopnet-${VERSION}.tar.gz"
-    SHA512 8af79765b656abb84f9f044ead3f85aef44aa54a07b0416e92cb1c865fa4591ac4c219d7048c6a776565fa176b0c5b7703a79c925085a9eecec7478e8877d62f
+    SHA512 80af92e454f56af0cb074e27816484bcff26de7b8c954f7e87fd5be78f9abf40c31b126066d9af512f6bd95d145fb96659498ea454e636e39d01f39732ba3c44
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
