@@ -19,7 +19,7 @@ vcpkg_check_linkage(ONLY_DYNAMIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/sim-tools/releases/download/v${VERSION}/routing-bench-${VERSION}.tar.gz"
     FILENAME "routing-bench-${VERSION}.tar.gz"
-    SHA512 930ef1e7d34dead06876e5286db08bf998debeb6c4be2fb065d76a122334926d8df0e4a1c099e25104a88816e5f33fb0b707d1853782d30f689a8252a1c95343
+    SHA512 499a8698d658802aaf4443aa35ae165f3f70fd67797db69a6f413e34ad224c051613d186d39ca34558248f739f23dd2b06e940f3c721622b1990d40a6e565f91
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
