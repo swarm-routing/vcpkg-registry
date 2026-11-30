@@ -1,7 +1,7 @@
 {
   "default": {
     "anthocnet-core": {
-      "baseline": "2.9.0",
+      "baseline": "2.10.0",
       "port-version": 0
     },
     "ara-core": {

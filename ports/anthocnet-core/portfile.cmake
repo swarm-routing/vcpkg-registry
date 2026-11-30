@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/AntHocNet/releases/download/v${VERSION}/anthocnet-${VERSION}.zip"
     FILENAME "anthocnet-${VERSION}.zip"
-    SHA512 4846e60f3fa4cfa3891f39141e3c5a18c5be886d553c844a47d783f6e4c1d602b58c435b70c03308ac339ac2bd8a1287e3c1710296402cc4497e0f7a0ea1c739
+    SHA512 1821874a82a49f8fa6d959a193a2574cded6b1ad1b39381f44436243f7678b011a84c95cb7facd9226ed16df8bebba0b2a6702faf3be53b7ccce8596f0497bae
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
