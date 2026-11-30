@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/BeeAdHoc/releases/download/v${VERSION}/beeadhoc-${VERSION}.tar.gz"
     FILENAME "beeadhoc-${VERSION}.tar.gz"
-    SHA512 6224812aef0d84140de27336120f61f439825d95b53e2e64237ce1b07adc7f0aca2000b19bed666d2c7d3a082c3b6142d95c15b029d991ca8bc30e3c0b84017f
+    SHA512 2f650ea0332276d4a46c7bf77218c7b7b50aa6e6a82ad2d356dcf39cd4df80408a6239fd4e9d5ae56badae7a34c0534c98f5be131ee395e14df8a589b170ef9a
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
