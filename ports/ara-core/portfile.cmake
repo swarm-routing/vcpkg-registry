@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/ARA/releases/download/v${VERSION}/ara-${VERSION}.tar.gz"
     FILENAME "ara-${VERSION}.tar.gz"
-    SHA512 65c4b01a6078fa9f166d26cd58da8c422b28827b640b56c0910ba6a4da5995312ac1b9adec0eeef7700132d530a8a9acc93efa4f3d6798e4a80feeeba8432a95
+    SHA512 cd2386ece2b8f1523e3ffc8bc712fb177fadef814a6bca439602c1dff31e82b7f0e3e23312ea2d83bea5b541a5fab1d76dfae970206b683e82756bbfadb4311f
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
