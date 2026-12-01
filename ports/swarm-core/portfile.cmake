@@ -13,7 +13,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/swarm-core/releases/download/v${VERSION}/swarm-core-${VERSION}.tar.gz"
     FILENAME "swarm-core-${VERSION}.tar.gz"
-    SHA512 cb4ef9c53b3acfa791ccc4b51fbe96053f657fbff6b56ff6af3cff669074d7c3cc91fc4dcfb480691704d9b5b97285a062b5ebe7248774ffdf552c973ea7f21b
+    SHA512 c7f5da0d9613eb6716ce31f71ac62a1b7920d1a2136890144ae08cf49e237ade3cd4ad89a46facb3af79120209e3abbdcb1ac581f4fa54eafc8951b2c6140e4c
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
