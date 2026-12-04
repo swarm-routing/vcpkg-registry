@@ -1,0 +1,18 @@
+{
+  "name": "posant-core",
+  "version-semver": "0.1.0",
+  "description": "POSANT, position-based ant colony routing, as a standalone swarm routing protocol for geographic and 3D networks (UAVs, FANETs, GPS-equipped outdoor meshes): a simulator-agnostic C++23 core on swarm-core's ports with thin ns-3 and Linux adapters (planned).",
+  "homepage": "https://github.com/swarm-routing/POSANT",
+  "license": "MIT OR GPL-2.0-only",
+  "dependencies": [
+    "swarm-core",
+    {
+      "name": "vcpkg-cmake",
+      "host": true
+    },
+    {
+      "name": "vcpkg-cmake-config",
+      "host": true
+    }
+  ]
+}
