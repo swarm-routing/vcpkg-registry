@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/POSANT/releases/download/v${VERSION}/posant-${VERSION}.tar.gz"
     FILENAME "posant-${VERSION}.tar.gz"
-    SHA512 0
+    SHA512 414c8420823eeea531e4d94addb1cac08a9d276f6bb076cfbad30a4a949b8e8ba9f17298bdb6129cc33f571049d4560529ef8e2c76fd99081cc20ecc2e5032da
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
