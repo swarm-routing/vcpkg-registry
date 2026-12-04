@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/Q-Swarm/releases/download/v${VERSION}/q-swarm-${VERSION}.tar.gz"
     FILENAME "q-swarm-${VERSION}.tar.gz"
-    SHA512 0
+    SHA512 054a12079e9c0a194a44edd146a76a99aa52eace070ce278ada202b0171db36ed7f6518c012b91701240cabdf5c1721ab01ea0ae1de53f687a21884d055dfae8
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
