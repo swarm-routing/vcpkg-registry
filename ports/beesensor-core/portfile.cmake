@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/BeeSensor/releases/download/v${VERSION}/beesensor-${VERSION}.tar.gz"
     FILENAME "beesensor-${VERSION}.tar.gz"
-    SHA512 0
+    SHA512 05d90eb2c67886a5579cea1a819095dcace69c8f9a408c9ef84a8f65b7bb5ef0772aacd05099559a93b866f0b63e938f985ffbbc2644a85aa95ba1f4743f6fac
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
