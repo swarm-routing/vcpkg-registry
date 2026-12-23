@@ -11,7 +11,7 @@ vcpkg_check_linkage(ONLY_STATIC_LIBRARY)
 vcpkg_download_distfile(ARCHIVE
     URLS "https://github.com/swarm-routing/Termite/releases/download/v${VERSION}/termite-${VERSION}.tar.gz"
     FILENAME "termite-${VERSION}.tar.gz"
-    SHA512 0
+    SHA512 c30e8c8405de1fffa2f83badcbde1f7d4062bd62ae5aa2d26f6a0761fea9f1b975af40ea931aed50aa4ea159a511794c5392b8a3d8dcf2fa9d5f165b37126ef2
 )
 vcpkg_extract_source_archive(SOURCE_PATH ARCHIVE "${ARCHIVE}")
 
