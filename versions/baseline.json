@@ -33,7 +33,7 @@
       "port-version": 0
     },
     "sim-tools-ns3": {
-      "baseline": "1.2.0",
+      "baseline": "1.3.0",
       "port-version": 0
     },
     "swarm-adapter-ns3": {
