@@ -186,12 +186,13 @@ def release_sha256(url, name):
     base = url.rsplit("/", 1)[0]
     try:
         sums = fetch(base + "/SHA256SUMS").decode()
-    except Failure:
+    except Failure as first_error:
         try:
             sums = fetch(url + ".sha256").decode()
-        except Failure:
+        except Failure as e:  # with both reasons: a rate limit is not a missing file
             raise Failure(
-                f"{name}: the release has neither SHA256SUMS nor {name}.sha256"
+                f"{name}: the release has neither SHA256SUMS nor {name}.sha256 "
+                f"to read ({first_error}; {e})"
             ) from None
         first = sums.split()
         return first[0] if first else None
@@ -928,6 +929,14 @@ def self_test():
         got == b"data" and waits == [7],
         f"rate limit: an asset's download waits too: {got}, waits {waits}",
     )
+    long = (429, {"Retry-After": "3600"})
+    got, waits, _ = api([long, (404, {})], lambda: release_sha256(asset, "lib.tar.gz"))
+    expect(
+        "rate limit: 3600 s" in got and "HTTP Error 404" in got and not waits,
+        f"rate limit: a checksum neither file gave says why: {got}",
+    )
+    got, _, _ = api([long, b"abc  lib"], lambda: release_sha256(asset, "lib.tar.gz"))
+    expect(got == "abc", f"rate limit: the asset's own checksum still serves: {got}")
 
     print(f"port_bump self-test: {'ok' if not fails else f'{len(fails)} failure(s)'}")
     return 1 if fails else 0
