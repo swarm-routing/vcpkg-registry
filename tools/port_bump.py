@@ -43,13 +43,22 @@ the tag's form (the default is `v${VERSION}`, X.Y.Z), and `# CHECKSUM_PAGE
 asset's digest must appear on that page; the port keeps its own description,
 as there is no GitHub repository to read it from.
 
+A read GitHub refuses for its rate limit (429, or 403 with `Retry-After` or
+`X-RateLimit-Remaining: 0`) is tried again after the wait its headers name,
+up to 120 s in all; a longer limit fails and says how long it lasts. The API
+read sends GH_TOKEN or GITHUB_TOKEN when set: without one it shares the
+machine's anonymous limit.
+
 `--base-url` replaces `https://github.com/` in a GitHub asset URL, and
 `https://` in any other (the self-test serves a file:// release tree).
 Stdlib only, Python 3.10+.
 """
 
 import argparse
+import contextlib
+import email.message
 import hashlib
+import io
 import json
 import os
 import re
@@ -57,7 +66,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
+import urllib.error
 import urllib.request
+from unittest import mock
 
 VERSION_KEYS = ("version-semver", "version", "version-date", "version-string")
 URLS_RE = re.compile(r'URLS\s+"([^"]+)"')
@@ -65,6 +77,7 @@ SHA512_RE = re.compile(r"^(\s*SHA512\s+)([0-9a-fA-F]+)\s*$", re.MULTILINE)
 RELEASE_TAG_RE = re.compile(r"^#\s*RELEASE_TAG\s+(\S+)\s*$", re.MULTILINE)
 CHECKSUM_PAGE_RE = re.compile(r"^#\s*CHECKSUM_PAGE\s+(\S+)\s*$", re.MULTILINE)
 GITHUB = "https://github.com/"
+MAX_RATE_WAIT = 120  # s, for one read: the release job tries the whole bump again
 
 
 class Failure(SystemExit):
@@ -120,12 +133,48 @@ def git_tree(root, port):
         return git(root, "write-tree", f"--prefix=ports/{port}/", env=env)
 
 
+def rate_limit_wait(e, now):
+    """Seconds until GitHub takes the refused request again (0 when it does not
+    say), or None when the error `e` is no rate limit: a 403 without the rate-limit
+    headers is a missing permission, and waiting does not help."""
+    after = e.headers.get("Retry-After") or ""
+    spent = e.headers.get("X-RateLimit-Remaining") == "0"
+    if e.code != 429 and not (e.code == 403 and (after or spent)):
+        return None
+    if after.isdigit():
+        return int(after)
+    reset = e.headers.get("X-RateLimit-Reset") or ""
+    if spent and reset.isdigit():
+        return max(0, int(reset) - int(now) + 1)
+    return 0
+
+
+def read_url(req, timeout):
+    """The body of `req`. A rate limit is waited out (swarm-routing/.github#939), as
+    long as GitHub asks and at least 5, 10, 20... s, up to MAX_RATE_WAIT s in all."""
+    waited, backoff = 0, 5
+    while True:
+        try:
+            with urllib.request.urlopen(req, timeout=timeout) as r:
+                return r.read()  # https, or the self-test's file://
+        except urllib.error.HTTPError as e:
+            asked = rate_limit_wait(e, time.time())
+            if asked is None:
+                raise
+            wait = max(asked, backoff)
+            if waited + wait > MAX_RATE_WAIT:
+                raise OSError(
+                    f"{e} (a rate limit: {wait} s more to wait after {waited} s, "
+                    f"over the {MAX_RATE_WAIT} s this run waits)"
+                ) from None
+            print(f"port_bump: {e}: a rate limit, waiting {wait} s", file=sys.stderr)
+            time.sleep(wait)
+            waited, backoff = waited + wait, backoff * 2
+
+
 def fetch(url):
     try:
-        with urllib.request.urlopen(
-            url, timeout=120
-        ) as r:  # https, or the self-test's file://
-            return r.read()
+        return read_url(url, 120)
     except OSError as e:
         raise Failure(f"cannot download {url}: {e}") from None
 
@@ -137,12 +186,13 @@ def release_sha256(url, name):
     base = url.rsplit("/", 1)[0]
     try:
         sums = fetch(base + "/SHA256SUMS").decode()
-    except Failure:
+    except Failure as first_error:
         try:
             sums = fetch(url + ".sha256").decode()
-        except Failure:
+        except Failure as e:  # with both reasons: a rate limit is not a missing file
             raise Failure(
-                f"{name}: the release has neither SHA256SUMS nor {name}.sha256"
+                f"{name}: the release has neither SHA256SUMS nor {name}.sha256 "
+                f"to read ({first_error}; {e})"
             ) from None
         first = sums.split()
         return first[0] if first else None
@@ -235,10 +285,7 @@ def upstream_description(url, base_url=""):
     if token and not base_url:
         req.add_header("Authorization", f"Bearer {token}")
     try:
-        with urllib.request.urlopen(
-            req, timeout=60
-        ) as r:  # https, or the self-test's file://
-            desc = json.load(r).get("description") or ""
+        desc = json.loads(read_url(req, 60)).get("description") or ""
     except (OSError, ValueError) as e:
         raise Failure(
             f"cannot read {m.group(1)}/{m.group(2)}'s description: {e}"
@@ -804,6 +851,92 @@ def self_test():
             "outside GitHub without a checksum page",
             "CHECKSUM_PAGE",
         )
+
+    # rate limits (swarm-routing/.github#939): a fake GitHub API and clock
+    asset = "https://github.com/o/lib/releases/download/v1.0.0/lib.tar.gz"
+    now, spent = 1000, {"X-RateLimit-Remaining": "0"}
+    ok = b'{"description": "a library"}'
+
+    def api(answers, call=lambda: upstream_description(asset)):
+        """(result or the failure's text, the waits, the requests) with `answers`
+        the fake API's: a body, or (code, headers) of a refusal."""
+        left, waits, seen = list(answers), [], []
+
+        def urlopen(req, timeout):
+            seen.append(req)
+            a = left.pop(0)
+            if isinstance(a, bytes):
+                return io.BytesIO(a)
+            headers = email.message.Message()
+            for k, v in a[1].items():
+                headers[k] = v
+            raise urllib.error.HTTPError("u", a[0], "refused", headers, None)
+
+        with (
+            mock.patch.object(urllib.request, "urlopen", urlopen),
+            mock.patch.object(time, "sleep", waits.append),
+            mock.patch.object(time, "time", lambda: now + sum(waits)),
+            mock.patch.dict(os.environ, {"GH_TOKEN": "job-token"}),
+            contextlib.redirect_stderr(io.StringIO()),
+        ):
+            try:
+                got = call()
+            except Failure as e:
+                got = str(e)
+        return got, waits, seen
+
+    for what, answers, want in (
+        ("Retry-After is waited", [(403, {"Retry-After": "30"}), ok], [30]),
+        (
+            "X-RateLimit-Reset is waited",
+            [(403, {**spent, "X-RateLimit-Reset": "1040"}), ok],
+            [41],
+        ),
+        ("a 429 with no header backs off", [(429, {})] * 3 + [ok], [5, 10, 20]),
+        (
+            "a past reset still backs off",
+            [(429, {**spent, "X-RateLimit-Reset": "900"})] * 2 + [ok],
+            [5, 10],
+        ),
+    ):
+        got, waits, seen = api(answers)
+        expect(
+            got == "a library" and waits == want and len(seen) == len(answers),
+            f"rate limit: {what}: {got}, waits {waits}",
+        )
+    expect(
+        all(r.get_header("Authorization") == "Bearer job-token" for r in seen),
+        "rate limit: every try sends the token",
+    )
+    got, waits, _ = api([(403, {**spent, "X-RateLimit-Reset": "4600"})])
+    expect(
+        "HTTP Error 403" in got and "rate limit" in got and not waits,
+        f"rate limit: a limit longer than the cap fails at once: {got}, waits {waits}",
+    )
+    got, waits, _ = api([(429, {})] * 9)
+    expect(
+        "rate limit" in got and waits == [5, 10, 20, 40],
+        f"rate limit: one that stays fails within the cap: {got}, waits {waits}",
+    )
+    for code, headers in ((403, {"X-RateLimit-Remaining": "57"}), (404, {})):
+        got, waits, _ = api([(code, headers)])
+        expect(
+            f"HTTP Error {code}" in got and "rate limit" not in got and not waits,
+            f"rate limit: a {code} that is none is not tried again: {got}",
+        )
+    got, waits, _ = api([(429, {"Retry-After": "7"}), b"data"], lambda: fetch(asset))
+    expect(
+        got == b"data" and waits == [7],
+        f"rate limit: an asset's download waits too: {got}, waits {waits}",
+    )
+    long = (429, {"Retry-After": "3600"})
+    got, waits, _ = api([long, (404, {})], lambda: release_sha256(asset, "lib.tar.gz"))
+    expect(
+        "rate limit: 3600 s" in got and "HTTP Error 404" in got and not waits,
+        f"rate limit: a checksum neither file gave says why: {got}",
+    )
+    got, _, _ = api([long, b"abc  lib"], lambda: release_sha256(asset, "lib.tar.gz"))
+    expect(got == "abc", f"rate limit: the asset's own checksum still serves: {got}")
 
     print(f"port_bump self-test: {'ok' if not fails else f'{len(fails)} failure(s)'}")
     return 1 if fails else 0
