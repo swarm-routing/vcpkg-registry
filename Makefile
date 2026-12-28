@@ -22,7 +22,7 @@ build: ## build what this repo ships (nothing: ports are data, built by vcpkg)
 	@echo "nothing to build: run vcpkg install (README)"
 
 test: ## the fast tests CI runs on every PR
-	@if [ -f tools/port_bump.py ]; then python3 -I tools/port_bump.py --self-test && python3 -I tools/port_bump.py check; else echo "no tests yet"; fi
+	@if [ -f tools/port_bump.py ]; then python3 -I tools/port_bump.py --self-test && python3 -I tools/port_bump.py check $(if $(shell git rev-parse -q --verify origin/main),--base origin/main); else echo "no tests yet"; fi
 
 lint: ## static checks, no changes
 	@if [ -d tools ]; then ruff check tools && ruff format --check tools; else echo "no tools/ yet"; fi

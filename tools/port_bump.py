@@ -6,7 +6,7 @@
     port_bump.py bump --port NAME --tag vX.Y.Z [--root DIR] [--base-url URL]
     port_bump.py refresh --port NAME [--root DIR] [--base-url URL]
     port_bump.py revise --port NAME [--root DIR]
-    port_bump.py check [--root DIR]
+    port_bump.py check [--root DIR] [--base REF]
     port_bump.py --self-test
 
 bump: the release asset's URL is the port's own (`URLS` in
@@ -33,7 +33,11 @@ check: every port's vcpkg.json version is the baseline's, and its versions
 file records that version with the git-tree of ports/<port> as it is in the
 working tree (so run it before committing too); no port is both in ports/
 and templates/. vcpkg's own `x-ci-verify-versions` checks the committed
-history in CI; this check needs only git and Python.
+history in CI; this check needs only git and Python. With `--base REF` (CI:
+origin/main), every version published at the merge base of REF and HEAD must
+still be recorded with the same git-tree: projects pin those versions, and
+`x-ci-verify-versions` accepts an entry that is gone, or one that names another
+tree of the same version.
 
 A release that is not a GitHub release (ns-3's tarball on nsnam.org) is
 declared in the portfile by two comment lines: `# RELEASE_TAG ns-${VERSION}`,
@@ -480,8 +484,43 @@ def revise(root, port):
     return {"port": port, "version": version, "port_version": pv, "git_tree": tree}
 
 
-def check(root):
-    problems = []
+def published(root, ref):
+    """{(versions file, version key, version, port-version): git-tree} at `ref`."""
+    out = {}
+    for path in git(root, "ls-tree", "-r", "--name-only", ref, "versions").split("\n"):
+        if not path or path == "versions/baseline.json":
+            continue
+        for e in json.loads(git(root, "show", f"{ref}:{path}"))["versions"]:
+            key = version_key(e)
+            out[path, key, e[key], e.get("port-version", 0)] = e["git-tree"]
+    return out
+
+
+def changed_entries(root, base):
+    """What the working tree changed in the entries published at the merge base
+    of `base` and HEAD. The merge base, not `base`: main may have moved on."""
+    problems, files = [], {}
+    at = git(root, "merge-base", base, "HEAD")
+    for (path, key, version, pv), tree in published(root, at).items():
+        if path not in files:
+            full = os.path.join(root, path)
+            files[path] = read_json(full)["versions"] if os.path.exists(full) else []
+        now = [
+            e["git-tree"]
+            for e in files[path]
+            if e.get(key) == version and e.get("port-version", 0) == pv
+        ]
+        if now != [tree]:
+            what = f"now {', '.join(now)}" if now else "now gone"
+            problems.append(
+                f"{path}: the published {version}#{pv} was git-tree {tree}, {what} "
+                "(a published version never changes: revise the port instead)"
+            )
+    return problems
+
+
+def check(root, base_ref=""):
+    problems = changed_entries(root, base_ref) if base_ref else []
     ports_dir = os.path.join(root, "ports")
     ports = sorted(os.listdir(ports_dir)) if os.path.isdir(ports_dir) else []
     tdir = os.path.join(root, "templates")
@@ -777,6 +816,39 @@ def self_test():
         )
         raises(lambda: revise(repo, "nope"), "revise an unknown port", "no ports/nope")
 
+        # check --base: a published version is never overwritten or removed.
+        # HEAD has lib 1.3.0 and 1.2.0; the versions above it are new.
+        def checked(ref):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                return check(repo, ref), out.getvalue()
+
+        code, out = checked("HEAD")
+        expect(code == 0, f"check --base: new versions on top pass: {out}")
+        lib = os.path.join(repo, "versions/l-/lib.json")
+        good = read_json(lib)
+        for i, e in enumerate(good["versions"]):
+            if e["version-semver"] == "1.2.0":
+                old = i
+        spoilt = read_json(lib)
+        spoilt["versions"][old]["git-tree"] = good["versions"][0]["git-tree"]
+        write_json(lib, spoilt)
+        code, out = checked("HEAD")
+        expect(
+            code == 1 and "1.2.0#0 was git-tree" in out and "1 problem(s)" in out,
+            f"check --base: an overwritten version fails: {out}",
+        )
+        expect(checked("")[0] == 0, "check without --base reads the current entry only")
+        del spoilt["versions"][old]
+        write_json(lib, spoilt)
+        code, out = checked("HEAD")
+        expect(
+            code == 1 and "now gone" in out,
+            f"check --base: a removed version fails: {out}",
+        )
+        write_json(lib, good)
+        raises(lambda: check(repo, "nope"), "check --base an unknown ref", "merge-base")
+
         # A release outside GitHub (ns-3's tarball): its tag form and the page
         # that lists the asset's SHA-1, both declared in the portfile.
         sim = os.path.join(rel, "sim.example", "releases")
@@ -973,6 +1045,9 @@ def main(argv=None):
     r.add_argument("--root", default=".")
     c = sub.add_parser("check", help="versions/ matches ports/")
     c.add_argument("--root", default=".")
+    c.add_argument(
+        "--base", default="", help="published versions at this ref must be unchanged"
+    )
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -988,7 +1063,7 @@ def main(argv=None):
         revise(os.path.abspath(a.root), a.port)
         return 0
     if a.cmd == "check":
-        return check(os.path.abspath(a.root))
+        return check(os.path.abspath(a.root), a.base)
     ap.print_help()
     return 2
 

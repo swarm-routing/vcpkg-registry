@@ -3,7 +3,8 @@
 name: Registry
 
 # The registry's gates (AGENTS.md golden rules 10-13):
-#   tools    tools/port_bump.py --self-test, `check` (versions/ matches ports/), ruff
+#   tools    tools/port_bump.py --self-test, `check` (versions/ matches ports/, and
+#            no version published on main changed or went), ruff
 #   install  vcpkg at a pinned commit; every port installed from THIS registry
 #            (a git registry at the commit under test) on x64-linux and
 #            wasm32-emscripten; the scratch consumer in test/consumer/ built
@@ -54,11 +55,12 @@ jobs:
         if: steps.changes.outputs.docs-only != 'true'
         with:
           persist-credentials: false
+          fetch-depth: 0  # check --base compares with main's published versions
       - name: port_bump.py self-test and check
         if: steps.changes.outputs.docs-only != 'true'
         run: |
           python3 -I tools/port_bump.py --self-test
-          python3 -I tools/port_bump.py check
+          python3 -I tools/port_bump.py check --base origin/main
       - name: ruff (the org's pin)
         if: steps.changes.outputs.docs-only != 'true'
         timeout-minutes: 3
