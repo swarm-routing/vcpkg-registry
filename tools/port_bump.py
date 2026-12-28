@@ -7,6 +7,7 @@
     port_bump.py refresh --port NAME [--root DIR] [--base-url URL]
     port_bump.py revise --port NAME [--root DIR]
     port_bump.py check [--root DIR] [--base REF]
+    port_bump.py status [--port NAME] [--root DIR] [--base-url URL]
     port_bump.py --self-test
 
 bump: the release asset's URL is the port's own (`URLS` in
@@ -39,6 +40,12 @@ origin/main), every version published at the merge base of REF and HEAD must
 still be recorded with the same git-tree: projects pin those versions, and
 `x-ci-verify-versions` accepts an entry that is gone, or one that names another
 tree of the same version.
+
+status: one line per port, its baseline version against the newest release tag
+of its repository (`git ls-remote`, no API; a pre-release is not one): `current`
+or `behind`. A port whose release is not on GitHub is `not checked`. Exit 1 when
+a port is behind, or when its tags cannot be read or do not reach the baseline
+(`unknown`). Read-only. A tag may be a few minutes older than its release.
 
 A release that is not a GitHub release (ns-3's tarball on nsnam.org) is
 declared in the portfile by two comment lines: `# RELEASE_TAG ns-${VERSION}`,
@@ -596,6 +603,49 @@ def check(root, base_ref=""):
     return 1 if problems else 0
 
 
+def newest_release(portfile_text, base_url=""):
+    """The newest version among the release tags of the port's GitHub
+    repository, or "" when it has none."""
+    url = "/".join(URLS_RE.search(portfile_text).group(1).split("/")[:5])
+    env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
+    refs = git(None, "ls-remote", "--tags", "--refs", rebase(url, base_url), env=env)
+    found = []
+    for line in refs.splitlines():
+        with contextlib.suppress(Failure):  # a campaign tag, a pre-release
+            found.append(tag_version(portfile_text, line.split("refs/tags/", 1)[1]))
+    return max(found, key=version_order, default="")
+
+
+def version_order(version):
+    return [int(n) for n in version.split(".")]
+
+
+def status(root, port="", base_url=""):
+    base = read_json(os.path.join(root, "versions", "baseline.json"))["default"]
+    if port and port not in base:
+        raise Failure(f"no {port} in versions/baseline.json")
+    bad = 0
+    for name in [port] if port else sorted(base):
+        have = base[name]["baseline"]
+        text = read_text(os.path.join(root, "ports", name, "portfile.cmake"))
+        if not is_github(text):
+            print(f"{name}  {have}  -  not checked (its release is not on GitHub)")
+            continue
+        try:
+            newest, why = newest_release(text, base_url), "no release tag"
+        except Failure as e:
+            newest, why = "", str(e)
+        if not newest:
+            verdict = f"unknown ({why})"
+        elif version_order(newest) < version_order(have):
+            verdict = "unknown (the baseline has no release tag)"
+        else:
+            verdict = "current" if newest == have else "behind"
+        bad += verdict != "current"
+        print(f"{name}  {have}  {newest or '-'}  {verdict}")
+    return 1 if bad else 0
+
+
 # --- self-test -------------------------------------------------------------
 
 
@@ -976,6 +1026,59 @@ def self_test():
             "CHECKSUM_PAGE",
         )
 
+        # status: each baseline against its repository's tags, a local one here
+        up = os.path.join(tmp, "up")
+
+        def tagged(name, *tags):
+            d = os.path.join(up, "o", name)
+            os.makedirs(d, exist_ok=True)
+            git(d, "init", "-q")
+            git(d, *env_git, "commit", "-q", "--allow-empty", "-m", "c")
+            for t in tags:
+                git(d, "tag", t)
+
+        def stated(port=""):
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                return status(repo, port, "file://" + up), out.getvalue().splitlines()
+
+        tagged("lib", "v1.3.0", "v1.2.0", "v1.10.0-rc.1", "campaign/x-9.9.9")
+        code, out = stated("lib")
+        expect(
+            code == 0 and out == ["lib  1.3.0  1.3.0  current"],
+            f"status: current; a pre-release or another tag is no release: {out}",
+        )
+        tagged("next", "v0.1.0")
+        code, out = stated()
+        expect(
+            code == 0
+            and out[1:]
+            == [
+                "next  0.1.0  0.1.0  current",
+                "sim  3.9  -  not checked (its release is not on GitHub)",
+            ],
+            f"status: a line per port, one outside GitHub is not checked: {out}",
+        )
+        tagged("lib", "v1.10.0")
+        code, out = stated()
+        expect(
+            code == 1 and out[0] == "lib  1.3.0  1.10.0  behind" and len(out) == 3,
+            f"status: behind, by number and not by text: {out}",
+        )
+        git(os.path.join(up, "o", "next"), "tag", "-d", "v0.1.0")
+        code, out = stated("next")
+        expect(
+            code == 1 and "unknown (no release tag)" in out[0],
+            f"status: no release tag is not current: {out}",
+        )
+        shutil.rmtree(os.path.join(up, "o", "next"))
+        code, out = stated("next")
+        expect(
+            code == 1 and "unknown (port_bump: git ls-remote" in out[0],
+            f"status: a repository that cannot be read is not current: {out}",
+        )
+        raises(lambda: status(repo, "nope"), "status of an unknown port", "no nope")
+
     # rate limits (swarm-routing/.github#939): a fake GitHub API and clock
     asset = "https://github.com/o/lib/releases/download/v1.0.0/lib.tar.gz"
     now, spent = 1000, {"X-RateLimit-Remaining": "0"}
@@ -1100,6 +1203,10 @@ def main(argv=None):
     c.add_argument(
         "--base", default="", help="published versions at this ref must be unchanged"
     )
+    t = sub.add_parser("status", help="is every port at its newest release?")
+    t.add_argument("--port", default="")
+    t.add_argument("--root", default=".")
+    t.add_argument("--base-url", default="")
     a = ap.parse_args(argv)
     if a.self_test:
         return self_test()
@@ -1116,6 +1223,8 @@ def main(argv=None):
         return 0
     if a.cmd == "check":
         return check(os.path.abspath(a.root), a.base)
+    if a.cmd == "status":
+        return status(os.path.abspath(a.root), a.port, a.base_url)
     ap.print_help()
     return 2
 

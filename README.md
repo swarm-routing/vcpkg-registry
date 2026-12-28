@@ -139,7 +139,9 @@ in `ports/` yet is created from `templates/<port>/` on its library's first
 release (none waits there now). `python3 -I tools/port_bump.py check` says
 whether `versions/` matches `ports/`, and with `--base origin/main` that no
 published version was changed or removed; CI runs both, and vcpkg's
-`x-ci-verify-versions`.
+`x-ci-verify-versions`. `python3 -I tools/port_bump.py status` says whether
+every port is at its library's newest release (`current` or `behind`; `ns3`,
+which is not released on GitHub, is `not checked`).
 
 ## The ns-3 modules
 
