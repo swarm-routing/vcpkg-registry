@@ -44,8 +44,8 @@ tree of the same version.
 status: one line per port, its baseline version against the newest release tag
 of its repository (`git ls-remote`, no API; a pre-release is not one): `current`
 or `behind`. A port whose release is not on GitHub is `not checked`. Exit 1 when
-a port is behind, or when its tags cannot be read or do not reach the baseline
-(`unknown`). Read-only. A tag may be a few minutes older than its release.
+a port is behind, or when its tags cannot be read within 30 s or do not reach
+the baseline (`unknown`); the other ports are still reported. Read-only. A tag may be a few minutes older than its release.
 
 A release that is not a GitHub release (ns-3's tarball on nsnam.org) is
 declared in the portfile by two comment lines: `# RELEASE_TAG ns-${VERSION}`,
@@ -89,6 +89,7 @@ SHA512_RE = re.compile(r"^(\s*SHA512\s+)([0-9a-fA-F]+)\s*$", re.MULTILINE)
 RELEASE_TAG_RE = re.compile(r"^#\s*RELEASE_TAG\s+(\S+)\s*$", re.MULTILINE)
 CHECKSUM_PAGE_RE = re.compile(r"^#\s*CHECKSUM_PAGE\s+(\S+)\s*$", re.MULTILINE)
 GITHUB = "https://github.com/"
+LOOKUP_TIMEOUT = 30  # s, for one port's tags in `status`
 MAX_RATE_WAIT = 120  # s, for one read: the release job tries the whole bump again
 
 
@@ -127,10 +128,19 @@ def versions_file(root, port):
     return os.path.join(root, "versions", f"{port[0]}-", f"{port}.json")
 
 
-def git(root, *args, env=None):
-    r = subprocess.run(
-        ["git", *args], cwd=root, env=env, capture_output=True, text=True, check=False
-    )
+def git(root, *args, env=None, timeout=None):
+    try:
+        r = subprocess.run(
+            ["git", *args],
+            cwd=root,
+            env=env,
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=timeout,
+        )
+    except subprocess.TimeoutExpired:
+        raise Failure(f"git {' '.join(args)}: no answer in {timeout} s") from None
     if r.returncode:
         raise Failure(f"git {' '.join(args)}: {r.stderr.strip()}")
     return r.stdout.strip()
@@ -608,7 +618,12 @@ def newest_release(portfile_text, base_url=""):
     repository, or "" when it has none."""
     url = "/".join(URLS_RE.search(portfile_text).group(1).split("/")[:5])
     env = dict(os.environ, GIT_TERMINAL_PROMPT="0")
-    refs = git(None, "ls-remote", "--tags", "--refs", rebase(url, base_url), env=env)
+    refs = git(
+        None,
+        *("ls-remote", "--tags", "--refs", rebase(url, base_url)),
+        env=env,
+        timeout=LOOKUP_TIMEOUT,
+    )
     found = []
     for line in refs.splitlines():
         with contextlib.suppress(Failure):  # a campaign tag, a pre-release
@@ -617,7 +632,9 @@ def newest_release(portfile_text, base_url=""):
 
 
 def version_order(version):
-    return [int(n) for n in version.split(".")]
+    """X.Y is X.Y.0, as a declared tag form takes both."""
+    parts = [int(n) for n in version.split(".")]
+    return parts + [0] * (3 - len(parts))
 
 
 def status(root, port="", base_url=""):
@@ -634,13 +651,15 @@ def status(root, port="", base_url=""):
         try:
             newest, why = newest_release(text, base_url), "no release tag"
         except Failure as e:
-            newest, why = "", str(e)
+            newest, why = "", " ".join(str(e).split())  # git's error has lines
         if not newest:
             verdict = f"unknown ({why})"
         elif version_order(newest) < version_order(have):
             verdict = "unknown (the baseline has no release tag)"
+        elif version_order(newest) == version_order(have):
+            verdict = "current"
         else:
-            verdict = "current" if newest == have else "behind"
+            verdict = "behind"
         bad += verdict != "current"
         print(f"{name}  {have}  {newest or '-'}  {verdict}")
     return 1 if bad else 0
@@ -1074,8 +1093,42 @@ def self_test():
         shutil.rmtree(os.path.join(up, "o", "next"))
         code, out = stated("next")
         expect(
-            code == 1 and "unknown (port_bump: git ls-remote" in out[0],
-            f"status: a repository that cannot be read is not current: {out}",
+            code == 1 and len(out) == 1 and "unknown (port_bump: git ls-re" in out[0],
+            f"status: a repository that cannot be read is unknown, one line: {out}",
+        )
+        # a lookup that never answers: a git that hangs for `next` only
+        fake = os.path.join(tmp, "bin")
+        os.makedirs(fake)
+        with open(os.path.join(fake, "git"), "w") as f:
+            f.write(
+                '#!/bin/sh\ncase "$*" in *ls-remote*/o/next) sleep 20 ;; esac\n'
+                f'exec "{shutil.which("git")}" "$@"\n'
+            )
+        os.chmod(os.path.join(fake, "git"), 0o755)
+        path = fake + os.pathsep + os.environ["PATH"]
+        start = time.monotonic()
+        with (
+            mock.patch.dict(os.environ, PATH=path),
+            mock.patch.dict(globals(), LOOKUP_TIMEOUT=1),
+        ):
+            code, out = stated()
+        expect(
+            code == 1
+            and len(out) == 3
+            and "unknown" in out[1]
+            and "no answer in 1 s" in out[1]
+            and "not checked" in out[2]
+            and time.monotonic() - start < 15,
+            f"status: a stuck lookup is unknown and the rest go on: {out}",
+        )
+        # X.Y and X.Y.0 are one version (a declared tag form takes both)
+        with open(os.path.join(repo, "ports/next/portfile.cmake"), "a") as f:
+            f.write("# RELEASE_TAG next-${VERSION}\n")
+        tagged("next", "next-0.1")
+        code, out = stated("next")
+        expect(
+            code == 0 and out == ["next  0.1.0  0.1  current"],
+            f"status: X.Y is X.Y.0: {out}",
         )
         raises(lambda: status(repo, "nope"), "status of an unknown port", "no nope")
 
