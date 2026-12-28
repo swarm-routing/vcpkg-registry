@@ -31,7 +31,8 @@ the next port-version.
 
 check: every port's vcpkg.json version is the baseline's, and its versions
 file records that version with the git-tree of ports/<port> as it is in the
-working tree (so run it before committing too); no port is both in ports/
+working tree (so run it before committing too); no versions file records a
+version twice; no port is both in ports/
 and templates/. vcpkg's own `x-ci-verify-versions` checks the committed
 history in CI; this check needs only git and Python. With `--base REF` (CI:
 origin/main), every version published at the merge base of REF and HEAD must
@@ -519,8 +520,32 @@ def changed_entries(root, base):
     return problems
 
 
+def repeated_entries(root):
+    """Versions recorded more than once in a versions file of the working tree:
+    vcpkg takes one of them, and `check --base` could never pass again."""
+    problems = []
+    for d, _, names in sorted(os.walk(os.path.join(root, "versions"))):
+        for name in sorted(names):
+            path = os.path.join(d, name)
+            if path == os.path.join(root, "versions", "baseline.json"):
+                continue
+            seen = [
+                (e[version_key(e)], e.get("port-version", 0))
+                for e in read_json(path)["versions"]
+            ]
+            problems += [
+                f"{os.path.relpath(path, root)}: {version}#{pv} is recorded "
+                f"{seen.count((version, pv))} times"
+                for version, pv in sorted(set(seen))
+                if seen.count((version, pv)) > 1
+            ]
+    return problems
+
+
 def check(root, base_ref=""):
-    problems = changed_entries(root, base_ref) if base_ref else []
+    problems = repeated_entries(root)
+    if base_ref:
+        problems += changed_entries(root, base_ref)
     ports_dir = os.path.join(root, "ports")
     ports = sorted(os.listdir(ports_dir)) if os.path.isdir(ports_dir) else []
     tdir = os.path.join(root, "templates")
@@ -846,8 +871,35 @@ def self_test():
             code == 1 and "now gone" in out,
             f"check --base: a removed version fails: {out}",
         )
+        # recorded twice in one pull request, the current version or an older
+        # new one: main has neither, so only this rule sees it
+        for i in (0, 1):
+            twice = read_json(lib)
+            twice["versions"] = list(good["versions"])
+            e = twice["versions"][i]
+            twice["versions"].insert(i + 1, dict(e, **{"git-tree": "0" * 40}))
+            write_json(lib, twice)
+            code, out = checked("HEAD")
+            expect(
+                code == 1
+                and f"1.3.0#{e['port-version']} is recorded 2 times" in out
+                and "1 problem(s)" in out,
+                f"check: a version recorded twice fails: {out}",
+            )
         write_json(lib, good)
         raises(lambda: check(repo, "nope"), "check --base an unknown ref", "merge-base")
+        # a branch behind main: a version only main has is not one it removed
+        git(repo, "branch", "topic")
+        git(repo, *env_git, "add", "-A")
+        git(repo, *env_git, "commit", "-qm", "1.3.0#2")
+        git(repo, "branch", "ahead")
+        git(repo, "checkout", "-q", "topic")
+        code, out = checked("ahead")
+        expect(
+            code == 0 and len(read_json(lib)["versions"]) < len(good["versions"]),
+            f"check --base: a branch behind main passes: {out}",
+        )
+        git(repo, "checkout", "-q", "ahead")
 
         # A release outside GitHub (ns-3's tarball): its tag form and the page
         # that lists the asset's SHA-1, both declared in the portfile.
