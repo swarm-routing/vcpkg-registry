@@ -7,7 +7,7 @@ before changing anything. Org-wide conventions:
 
 ## What this repo is
 
-**Status: the `swarm-core` port installs on `x64-linux` and `wasm32-emscripten` (#1); the five protocol cores wait in `templates/` for their first release with a CMake package (swarm-routing/.github#436); the `ns3` port (stock ns-3.49, x64-linux only) is the base of the ns-3 module ports, `sim-tools-ns3` and `swarm-adapter-ns3` on it (#76, swarm-routing/.github#881).** Epics: swarm-routing/.github#436, swarm-routing/.github#881.
+**Status: the `swarm-core` port installs on `x64-linux` and `wasm32-emscripten` (#1); so do the eight protocol cores on it (swarm-routing/.github#436); the `ns3` port (stock ns-3.49, x64-linux only) is the base of the ns-3 module ports, `sim-tools-ns3` and `swarm-adapter-ns3` on it (#76, swarm-routing/.github#881).** Epics: swarm-routing/.github#436, swarm-routing/.github#881.
 
 The swarm-routing org's [vcpkg git registry](https://learn.microsoft.com/vcpkg/maintainers/registries):
 one port per simulator-free C++ core the org releases (`swarm-core` first,
@@ -31,9 +31,10 @@ release lock, not through this registry (CONTRIBUTING "Dependencies").
 ports/<port>/        vcpkg.json, portfile.cmake, usage: one port per library (swarm-core, the protocol cores, ns3, sim-tools-ns3: one per sim-tools simulator folder, swarm-adapter-ns3)
 ports/ns3/contrib/   the CMake project module ports build an ns-3 contrib module with (build_lib outside an ns-3 tree)
 versions/            baseline.json and versions/<x>-/<port>.json: the database, git-trees from git
-templates/<port>/    a port not released yet (termite-core, q-swarm-core, posant-core, beesensor-core): moved into ports/ on its
-                     repository's first release that installs core/ as a CMake package (earlier releases cannot build it)
-tools/port_bump.py   renders a bump from a release (SHA512 of the asset, git-tree, versions/); check: versions/ matches ports/;
+templates/<port>/    a port not released yet (none now, so no folder): moved into ports/ on its repository's first release
+                     that installs core/ as a CMake package (earlier releases cannot build it)
+tools/port_bump.py   renders a bump from a release (SHA512 of the asset, git-tree, versions/); check: versions/ matches ports/,
+                     and with --base origin/main no published version changed or went;
                      a release outside GitHub (ns-3) via the portfile's # RELEASE_TAG and # CHECKSUM_PAGE lines
 test/consumer/       the scratch project CI builds with find_package against every port
 .github/workflows/registry.yml   tools (self-test, check, ruff), install (x64-linux, wasm32-emscripten), x-ci-verify-versions; python (the self-test under coverage, report-only) and codecov (its upload)
@@ -51,7 +52,7 @@ map, troubleshooting) is [`docs/development.md`](docs/development.md).
 make help    # the org's standard target names: build, test, lint, format, check, clean, shell, ci
 make check   # everything CI gates on except vcpkg itself: lint, test (port_bump.py --self-test, check), headers, org-sync
 python3 -I tools/port_bump.py bump --port swarm-core --tag vX.Y.Z   # a bump from a release (what the release job runs)
-python3 -I tools/port_bump.py check                                 # versions/ matches ports/ (before committing)
+python3 -I tools/port_bump.py check --base origin/main              # versions/ matches ports/, published versions unchanged (before committing)
 ```
 
 vcpkg itself (as `.github/workflows/registry.yml`; a partial clone is ~150 MB):

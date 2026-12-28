@@ -47,21 +47,20 @@ Each port's description is its upstream repository's GitHub description
 (`refresh` re-reads it between releases, weekly in CI:
 `.github/workflows/port-descriptions.yml`), so it cannot go stale.
 
-The protocol cores follow, each on the `swarm-core` port: their ports wait
-in `templates/` and move into `ports/` by themselves on the first release of
-each repository that installs `core/` as a CMake package (epic
+The protocol cores, each on the `swarm-core` port, on both triplets (epic
 swarm-routing/.github#436):
 
-| Template | Package and target | Waits for |
-|----------|--------------------|-----------|
-| `ara-core` | `find_package(ara-core CONFIG REQUIRED)`, `ara::core` | swarm-routing/ARA#167, then an ARA release |
-| `beeadhoc-core` | `beeadhoc-core`, `beeadhoc::core` | swarm-routing/BeeAdHoc#142, then a release |
-| `termite-core` | `termite-core`, `termite::core` | swarm-routing/Termite#135, then a release |
-| `hopnet-core` | `hopnet-core`, `hopnet::core` | swarm-routing/HOPNET#143, then a release |
-| `q-swarm-core` | `q-swarm-core`, `qswarm::core` | a Q-Swarm release (the package since swarm-routing/Q-Swarm#37) |
-| `posant-core` | `posant-core`, `posant::core` | a POSANT release (#107) |
-| `beesensor-core` | `beesensor-core`, `beesensor::core` | a BeeSensor release (#107) |
-| `anthocnet-core` | `anthocnet-core`, `anthocnet::core` | swarm-routing/AntHocNet#1037, then a release (its `anthocnet-<ver>.zip`, checked against `<asset>.sha256`) |
+| Port | Package and target |
+|------|--------------------|
+| [`ara-core`](ports/ara-core) | `find_package(ara-core CONFIG REQUIRED)`, `ara::core` |
+| [`beeadhoc-core`](ports/beeadhoc-core) | `beeadhoc-core`, `beeadhoc::core` |
+| [`termite-core`](ports/termite-core) | `termite-core`, `termite::core` |
+| [`hopnet-core`](ports/hopnet-core) | `hopnet-core`, `hopnet::core` |
+| [`q-swarm-core`](ports/q-swarm-core) | `q-swarm-core`, `qswarm::core` |
+| [`posant-core`](ports/posant-core) | `posant-core`, `posant::core` |
+| [`beesensor-core`](ports/beesensor-core) | `beesensor-core`, `beesensor::core` |
+| [`anthocnet-core`](ports/anthocnet-core) | `anthocnet-core`, `anthocnet::core` |
+
 ## Use the registry
 
 Add it next to vcpkg's own registry in your project's
@@ -137,8 +136,10 @@ writes its SHA512 and the version, computes the port's git-tree with git, and
 updates `versions/`; the org bot then opens the PR. A person runs the same
 command for a missed release and opens the PR themselves. A port that is not
 in `ports/` yet is created from `templates/<port>/` on its library's first
-release. `python3 -I tools/port_bump.py check` says whether `versions/`
-matches `ports/`; CI also runs vcpkg's `x-ci-verify-versions`.
+release (none waits there now). `python3 -I tools/port_bump.py check` says
+whether `versions/` matches `ports/`, and with `--base origin/main` that no
+published version was changed or removed; CI runs both, and vcpkg's
+`x-ci-verify-versions`.
 
 ## The ns-3 modules
 

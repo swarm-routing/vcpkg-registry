@@ -1,9 +1,8 @@
 # Developer guide
 
 This repository is the org's vcpkg git registry: one port per
-simulator-free C++ core the org releases (`ports/swarm-core` today; the
-protocol cores wait in `templates/` until their first release that installs
-`core/` as a CMake package), the `versions/` database vcpkg reads, the
+simulator-free C++ core the org releases (swarm-core and the protocol
+cores) and per ns-3 module, the `versions/` database vcpkg reads, the
 Python tool that renders a version bump, and a scratch consumer project CI
 builds against every port. Most changes here are port bumps, which the org
 bot opens after a release. This page shows how to set up, check, test a port
@@ -58,12 +57,14 @@ data that vcpkg builds. A bump is rendered from a release:
 
 ```bash
 python3 -I tools/port_bump.py bump --port swarm-core --tag vX.Y.Z   # SHA512 of the asset, git-tree, versions/
-python3 -I tools/port_bump.py check                                 # versions/ matches ports/
+python3 -I tools/port_bump.py check --base origin/main              # versions/ matches ports/, published versions unchanged
 ```
 
 `bump` computes the port's `git-tree` from the files as written, so no
 commit is needed first, and `check` reads the working tree (run it before
-committing). A library's first release copies its port from `templates/`
+committing). With `--base`, it fails when a version published on `main` has
+another git-tree or is gone: projects pin those versions, and vcpkg's
+`x-ci-verify-versions` does not notice. A library's first release copies its port from `templates/`
 into `ports/` on its own. Between releases, `python3 -I tools/port_bump.py refresh
 --port swarm-core` re-reads the port's description from its repository and
 records a change as the next `port-version`; it needs to read the upstream
@@ -98,8 +99,7 @@ cmake --build "$work/build" && "$work/build/consumer"
 `x64-linux` is CI's triplet. On macOS pick the native one instead,
 `-DVCPKG_TARGET_TRIPLET=arm64-osx` on Apple silicon or `x64-osx` on Intel,
 and the consumer runs the same way. CI lists every directory under `ports/`
-in `packages` and in the consumer's `vcpkg.json`; with one port that is
-`swarm-core`. For
+in `packages` and in the consumer's `vcpkg.json`. For
 WebAssembly, activate emsdk, use `-DVCPKG_TARGET_TRIPLET=wasm32-emscripten
 -DVCPKG_CHAINLOAD_TOOLCHAIN_FILE="$EMSDK/upstream/emscripten/cmake/Modules/Platform/Emscripten.cmake"`
 and run `node "$work/build/consumer.js"`.
@@ -160,7 +160,7 @@ its baseline. A new port version arrives when its library releases: the
 library's release job runs `port_bump.py bump` and the org bot opens the PR
 here (CONTRIBUTING "Outside the org: the vcpkg registry"). How the libraries
 themselves release is [CONTRIBUTING "Cutting a release"](https://github.com/swarm-routing/.github/blob/main/CONTRIBUTING.md#cutting-a-release).
-A protocol core's port moves from `templates/` to `ports/` with its first
+A new library's port moves from `templates/` to `ports/` with its first
 release that installs `core/` as a CMake package.
 
 ## Troubleshooting
