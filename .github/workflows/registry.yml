@@ -46,7 +46,7 @@ jobs:
         with:
           egress-policy: audit
       # a docs-only change skips the steps below; the check still reports (swarm-routing/.github#581)
-      - uses: swarm-routing/.github/.github/actions/changes@ce4e26404fb39608c51fa7db4e753c7478958c49 # main@2026-12-28
+      - uses: swarm-routing/.github/.github/actions/changes@b60efd8a9b828b64dcab801b7ce02cb70a9e3ae9 # main@2026-12-29
         id: changes
         timeout-minutes: 2
         with:
@@ -74,7 +74,7 @@ jobs:
   # (swarm-routing/.github#635). Its ruff check reads the org ruff.toml; its
   # format check is off, as `tools` keeps ruff's default format (line length 88).
   python:
-    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@ce4e26404fb39608c51fa7db4e753c7478958c49 # main@2026-12-28
+    uses: swarm-routing/.github/.github/workflows/reusable-python-ci.yml@b60efd8a9b828b64dcab801b7ce02cb70a9e3ae9 # main@2026-12-29
     with:
       paths: tools
       ruff-format: false
@@ -89,7 +89,7 @@ jobs:
     permissions:
       contents: read
       id-token: write
-    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@ce4e26404fb39608c51fa7db4e753c7478958c49 # main@2026-12-28
+    uses: swarm-routing/.github/.github/workflows/reusable-codecov.yml@b60efd8a9b828b64dcab801b7ce02cb70a9e3ae9 # main@2026-12-29
     with:
       artifact: python-coverage
       flags: python
@@ -109,7 +109,7 @@ jobs:
         with:
           egress-policy: audit
       # a docs-only change skips the steps below; the check still reports (swarm-routing/.github#581)
-      - uses: swarm-routing/.github/.github/actions/changes@ce4e26404fb39608c51fa7db4e753c7478958c49 # main@2026-12-28
+      - uses: swarm-routing/.github/.github/actions/changes@b60efd8a9b828b64dcab801b7ce02cb70a9e3ae9 # main@2026-12-29
         id: changes
         timeout-minutes: 2
         with:
