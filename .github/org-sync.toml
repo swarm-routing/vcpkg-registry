@@ -19,6 +19,10 @@ homepage = "https://swarm-routing.github.io/projects/vcpkg-registry/"
 topics = ["vcpkg", "vcpkg-registry", "cpp", "cmake", "package-manager", "webassembly", "swarm-intelligence", "routing-protocol"]
 ruleset = "tooling"
 required_checks = ["tools", "install (x64-linux)", "install (wasm32-emscripten)", "headers / licence", "check / org-sync", "title / title", "review / coderabbit"]
+# Run on main but gate nothing: reports (Scorecard, CodeQL, Sonar, Codecov), CodeRabbit's own
+# check run (review / coderabbit gates), the main-only and scheduled jobs, and python / python,
+# which is not required yet (swarm-routing/.github#177).
+optional_checks = ["analysis / Scorecard analysis", "Analyze (*)", "autofix / *", "codecov / upload", "codecov/patch", "CodeRabbit", "notify", "python / python", "refresh", "SonarCloud Code Analysis"]
 # Merge through a merge queue (swarm-routing/.github#130); every workflow behind a required
 # check also runs on merge_group.
 merge_queue = true
