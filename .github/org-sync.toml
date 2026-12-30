@@ -22,7 +22,8 @@ required_checks = ["tools", "install (x64-linux)", "install (wasm32-emscripten)"
 # Run on main but gate nothing: reports (Scorecard, CodeQL, Sonar, Codecov), CodeRabbit's own
 # check run (review / coderabbit gates), the main-only and scheduled jobs, and python / python,
 # which is not required yet (swarm-routing/.github#177).
-optional_checks = ["analysis / Scorecard analysis", "Analyze (*)", "autofix / *", "codecov / upload", "codecov/patch", "CodeRabbit", "notify", "python / python", "refresh", "SonarCloud Code Analysis"]
+# The release, label and dispatched jobs run on main's head too when they are started.
+optional_checks = ["analysis / Scorecard analysis", "Analyze (*)", "autofix / *", "codecov / upload", "codecov/patch", "CodeRabbit", "labels / *", "notify", "python / python", "refresh", "release / *", "SonarCloud Code Analysis"]
 # Merge through a merge queue (swarm-routing/.github#130); every workflow behind a required
 # check also runs on merge_group.
 merge_queue = true
